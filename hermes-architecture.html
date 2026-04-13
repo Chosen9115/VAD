@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Hermes OS — Architecture</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a0a;
+      color: #e5e5e5;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 32px;
+    }
+    .diagram {
+      position: relative;
+      width: 1200px;
+      height: 680px;
+    }
+    svg {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    svg line {
+      stroke-width: 1.5;
+      stroke-linecap: round;
+    }
+    svg .main-flow { stroke: #444; }
+    svg .feedback-flow { stroke: #EC489944; stroke-dasharray: 6 4; }
+    svg .nightly-flow { stroke: #3B82F644; stroke-dasharray: 4 6; }
+
+    /* Column labels */
+    .col-label {
+      position: absolute;
+      top: -28px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #555;
+      text-align: center;
+    }
+
+    /* Group boxes */
+    .group {
+      position: absolute;
+      border: 1px solid #222;
+      border-radius: 12px;
+      padding: 8px;
+    }
+    .group-label {
+      position: absolute;
+      top: -10px;
+      left: 12px;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #444;
+      background: #0a0a0a;
+      padding: 0 6px;
+    }
+
+    /* Nodes */
+    .node {
+      position: absolute;
+      border-radius: 8px;
+      border: 1.5px solid;
+      background: #141414;
+      min-width: 140px;
+      overflow: hidden;
+    }
+    .node-head {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    .node-head .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+    }
+    .node-body {
+      padding: 4px 12px 6px;
+      font-size: 10px;
+      color: #666;
+    }
+    .node-tag {
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      display: inline-block;
+      margin-top: 2px;
+    }
+
+    /* Colors */
+    .c-io     { border-color: #6B7280; }
+    .c-io .node-head { background: #6B728015; }
+    .c-io .dot { background: #6B7280; }
+
+    .c-filter { border-color: #A855F7; }
+    .c-filter .node-head { background: #A855F715; }
+    .c-filter .dot { background: #A855F7; }
+
+    .c-brain  { border-color: #8B5CF6; }
+    .c-brain .node-head { background: #8B5CF615; }
+    .c-brain .dot { background: #8B5CF6; }
+
+    .c-memory { border-color: #3B82F6; }
+    .c-memory .node-head { background: #3B82F615; }
+    .c-memory .dot { background: #3B82F6; }
+
+    .c-skills { border-color: #10B981; }
+    .c-skills .node-head { background: #10B98115; }
+    .c-skills .dot { background: #10B981; }
+
+    .c-ctrl   { border-color: #EC4899; }
+    .c-ctrl .node-head { background: #EC489915; }
+    .c-ctrl .dot { background: #EC4899; }
+
+    /* Flow arrows */
+    .flow-label {
+      position: absolute;
+      font-size: 9px;
+      color: #444;
+      white-space: nowrap;
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 24px;
+      margin-top: 24px;
+      font-size: 11px;
+      color: #666;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .legend-line {
+      width: 24px;
+      height: 2px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 32px;
+      margin-top: 20px;
+      padding: 12px 24px;
+      border: 1px solid #222;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .stats .stat-val {
+      font-weight: 700;
+      font-size: 18px;
+      color: #e5e5e5;
+    }
+    .stats .stat-label {
+      font-size: 10px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Hermes OS — Cognitive Architecture</h1>
+  <div class="subtitle">Persistent agent loop: SENSE → FILTER → THINK → DECIDE → ACT → REFLECT</div>
+
+  <div class="diagram">
+    <!-- SVG connections layer -->
+    <svg viewBox="0 0 1200 680">
+      <!-- MAIN FLOW: left → right, using polylines for orthogonal routing -->
+
+      <!-- Telegram(170,40) → Perception(260,60) -->
+      <polyline points="170,45 215,45 215,65 260,65" fill="none" class="main-flow"/>
+      <!-- Slack(170,165) → Perception(260,75) -->
+      <polyline points="170,165 215,165 215,75 260,75" fill="none" class="main-flow"/>
+      <!-- Homeostasis(170,300) → Perception(260,85) -->
+      <polyline points="170,300 225,300 225,85 260,85" fill="none" class="main-flow"/>
+
+      <!-- Perception(400,70) → Attention(260,200) -->
+      <polyline points="400,70 430,70 430,195 400,195" fill="none" class="main-flow"/>
+      <!-- Attention(400,205) → Brain(480,50) -->
+      <polyline points="400,205 440,205 440,50 480,50" fill="none" class="main-flow"/>
+
+      <!-- Memory(500,200) → Brain(560,70) — vertical feed up -->
+      <polyline points="560,195 560,100" fill="none" class="main-flow"/>
+      <!-- Skills(500,320) → Brain(560,80) — vertical feed up -->
+      <polyline points="570,315 570,100" fill="none" class="main-flow"/>
+
+      <!-- Brain(640,55) → Trust(720,55) -->
+      <polyline points="640,55 720,55" fill="none" class="main-flow"/>
+      <!-- Trust(860,60) → Executor(720,200) -->
+      <polyline points="860,60 890,60 890,195 880,195" fill="none" class="main-flow"/>
+
+      <!-- Executor(880,200) → Telegram Out(960,45) -->
+      <polyline points="880,200 920,200 920,45 960,45" fill="none" class="main-flow"/>
+      <!-- Executor(880,210) → Slack Out(960,165) -->
+      <polyline points="880,210 930,210 930,165 960,165" fill="none" class="main-flow"/>
+      <!-- Executor(880,225) → Spawner(960,300) -->
+      <polyline points="880,225 920,225 920,300 960,300" fill="none" class="main-flow"/>
+
+      <!-- FEEDBACK FLOW (dashed pink) -->
+      <!-- Executor(800,260) → Reflection(800,500) -->
+      <polyline points="800,260 800,500" fill="none" class="feedback-flow"/>
+      <!-- Brain(560,95) → Reflection(720,520) -->
+      <polyline points="555,95 555,460 720,460 720,520" fill="none" class="feedback-flow"/>
+      <!-- Reflection(720,560) → Memory(540,230) -->
+      <polyline points="720,570 680,570 680,250 640,250 640,230" fill="none" class="feedback-flow"/>
+      <!-- Reflection(720,575) → Homeostasis(170,310) -->
+      <polyline points="720,580 200,580 200,340 170,340" fill="none" class="feedback-flow"/>
+
+      <!-- NIGHTLY (dashed blue) -->
+      <!-- Consolidation(420,530) → Memory(530,230) -->
+      <polyline points="420,530 450,530 450,250 500,250 500,230" fill="none" class="nightly-flow"/>
+      <!-- Consolidation(420,545) → Skills(530,320) -->
+      <polyline points="420,545 460,545 460,340 500,340" fill="none" class="nightly-flow"/>
+    </svg>
+
+    <!-- Column Labels -->
+    <div class="col-label" style="left:30px;width:140px">SENSE</div>
+    <div class="col-label" style="left:260px;width:140px">FILTER</div>
+    <div class="col-label" style="left:480px;width:160px">THINK</div>
+    <div class="col-label" style="left:720px;width:140px">DECIDE</div>
+    <div class="col-label" style="left:960px;width:140px">ACT</div>
+
+    <!-- ── Column 1: SENSE ── -->
+    <div class="node c-io" style="left:30px;top:20px">
+      <div class="node-head"><div class="dot"></div>Telegram</div>
+      <div class="node-body">Carlos's messages<br><span class="node-tag" style="background:#6B728022;color:#9CA3AF">input</span></div>
+    </div>
+
+    <div class="node c-io" style="left:30px;top:140px">
+      <div class="node-head"><div class="dot"></div>Slack</div>
+      <div class="node-body">#smith-dench, #agent-smith<br><span class="node-tag" style="background:#6B728022;color:#9CA3AF">input</span></div>
+    </div>
+
+    <div class="node c-ctrl" style="left:30px;top:270px">
+      <div class="node-head"><div class="dot"></div>Homeostasis</div>
+      <div class="node-body">5 control loops<br>
+        hibernation → steward → base → interactive → deep<br>
+        <span class="node-tag" style="background:#EC489922;color:#EC4899">$2-10/day budget</span>
+      </div>
+    </div>
+
+    <!-- ── Column 2: FILTER ── -->
+    <div class="node c-filter" style="left:260px;top:40px">
+      <div class="node-head"><div class="dot"></div>Perception</div>
+      <div class="node-body">Collect from all channels<br>
+        <span class="node-tag" style="background:#A855F722;color:#A855F7">no LLM</span>
+        <span class="node-tag" style="background:#A855F722;color:#A855F7">every cycle</span>
+      </div>
+    </div>
+
+    <div class="node c-filter" style="left:260px;top:170px">
+      <div class="node-head"><div class="dot"></div>Attention</div>
+      <div class="node-body">novelty(0.4) + urgency(0.3) + relevance(0.3)<br>
+        threshold filter, no API call<br>
+        <span class="node-tag" style="background:#A855F722;color:#A855F7">no LLM — cost gate</span>
+      </div>
+    </div>
+
+    <!-- ── Column 3: THINK ── -->
+    <div class="node c-brain" style="left:480px;top:20px;min-width:160px">
+      <div class="node-head"><div class="dot"></div>Claude Brain</div>
+      <div class="node-body">Sonnet (base) / Opus (deep) / Haiku (steward)<br>
+        ~10.5K token demand-paged context<br>
+        <span class="node-tag" style="background:#8B5CF622;color:#8B5CF6">LLM call</span>
+        <span class="node-tag" style="background:#8B5CF622;color:#8B5CF6">JSON output</span>
+      </div>
+    </div>
+
+    <div class="node c-memory" style="left:500px;top:170px">
+      <div class="node-head"><div class="dot"></div>ACT-R Memory</div>
+      <div class="node-body">3-tier: hot / warm / cold<br>
+        activation = ln(sum t^-0.5) + S<br>
+        <span class="node-tag" style="background:#3B82F622;color:#3B82F6">43+ entries</span>
+      </div>
+    </div>
+
+    <div class="node c-skills" style="left:500px;top:290px">
+      <div class="node-head"><div class="dot"></div>Skill Library</div>
+      <div class="node-body">Demand-paged: index always hot<br>
+        Top-3 matched by triggers + tags<br>
+        <span class="node-tag" style="background:#10B98122;color:#10B981">2 skills</span>
+      </div>
+    </div>
+
+    <!-- ── Column 4: DECIDE ── -->
+    <div class="node c-filter" style="left:720px;top:30px">
+      <div class="node-head"><div class="dot"></div>Trust Gate</div>
+      <div class="node-body">L0-L4 earned autonomy<br>
+        msg=L1, spawn=L3, shell=L3, code=L4<br>
+        <span class="node-tag" style="background:#A855F722;color:#A855F7">currently L4</span>
+      </div>
+    </div>
+
+    <div class="node c-ctrl" style="left:720px;top:170px;min-width:160px">
+      <div class="node-head"><div class="dot"></div>Action Executor</div>
+      <div class="node-body">Phase 1: work (shell, spawn, write)<br>
+        Phase 2: narration (messages)<br>
+        <span class="node-tag" style="background:#EC489922;color:#EC4899">failure annotation</span>
+      </div>
+    </div>
+
+    <!-- ── Column 5: ACT ── -->
+    <div class="node c-io" style="left:960px;top:20px">
+      <div class="node-head"><div class="dot"></div>Telegram Out</div>
+      <div class="node-body">Reply to Carlos<br><span class="node-tag" style="background:#6B728022;color:#9CA3AF">output</span></div>
+    </div>
+
+    <div class="node c-io" style="left:960px;top:140px">
+      <div class="node-head"><div class="dot"></div>Slack Out</div>
+      <div class="node-body">Post to #smith-dench<br><span class="node-tag" style="background:#6B728022;color:#9CA3AF">output</span></div>
+    </div>
+
+    <div class="node c-ctrl" style="left:960px;top:270px">
+      <div class="node-head"><div class="dot"></div>Agent Spawner</div>
+      <div class="node-body">claude --print subprocess<br>
+        max 3, 10min timeout<br>
+        <span class="node-tag" style="background:#EC489922;color:#EC4899">LLM call</span>
+      </div>
+    </div>
+
+    <!-- ── Feedback Row ── -->
+    <div class="node c-ctrl" style="left:720px;top:500px;min-width:160px">
+      <div class="node-head"><div class="dot"></div>Reflection</div>
+      <div class="node-body">Write episode JSONL<br>
+        Update working memory<br>
+        Track cost → feeds homeostasis<br>
+        <span class="node-tag" style="background:#EC489922;color:#EC4899">every cycle</span>
+      </div>
+    </div>
+
+    <div class="node c-ctrl" style="left:260px;top:500px;min-width:160px">
+      <div class="node-head"><div class="dot"></div>Consolidation</div>
+      <div class="node-body">Nightly 3AM with Opus<br>
+        Synthesize → prune → deprecate<br>
+        <span class="node-tag" style="background:#EC489922;color:#EC4899">LLM call</span>
+        <span class="node-tag" style="background:#3B82F622;color:#3B82F6">nightly</span>
+      </div>
+    </div>
+
+    <!-- Flow labels -->
+    <div class="flow-label" style="left:480px;top:570px;color:#EC489966">feedback loop (every cycle)</div>
+    <div class="flow-label" style="left:260px;top:590px;color:#3B82F666">nightly consolidation</div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-line" style="background:#444"></div> Main flow</div>
+    <div class="legend-item"><div class="legend-line" style="background:repeating-linear-gradient(90deg,#EC4899 0 6px,transparent 6px 10px)"></div> Feedback</div>
+    <div class="legend-item"><div class="legend-line" style="background:repeating-linear-gradient(90deg,#3B82F6 0 4px,transparent 4px 8px)"></div> Nightly</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#6B7280"></div> I/O</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#A855F7"></div> Filter (no LLM)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8B5CF6"></div> Brain (LLM)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#3B82F6"></div> Memory</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10B981"></div> Skills</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#EC4899"></div> Controller</div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div><div class="stat-val">15</div><div class="stat-label">Components</div></div>
+    <div><div class="stat-val">18</div><div class="stat-label">Connections</div></div>
+    <div><div class="stat-val">3</div><div class="stat-label">LLM calls</div></div>
+    <div><div class="stat-val">12</div><div class="stat-label">No-LLM (free)</div></div>
+    <div><div class="stat-val">$2-10</div><div class="stat-label">Daily cost</div></div>
+    <div><div class="stat-val">30-900s</div><div class="stat-label">Cycle time</div></div>
+  </div>
+</body>
+</html>

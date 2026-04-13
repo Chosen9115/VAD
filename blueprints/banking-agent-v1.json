@@ -1,0 +1,36 @@
+{
+  "blueprint": {
+    "name": "banking-agent",
+    "version": 1,
+    "created": "2026-04-13",
+    "description": "Simple: direct brain, no gates"
+  },
+  "components": [
+    {
+      "id": "io-telegram-in",
+      "type": "io/telegram",
+      "label": "Telegram In",
+      "config": { "direction": "input" }
+    },
+    {
+      "id": "brain-claude",
+      "type": "brain/claude",
+      "label": "Claude",
+      "config": {
+        "model": "claude-sonnet-4-6",
+        "max_tokens": 4096,
+        "system_prompt": "You are a GTM analyst for a B2B fintech company. Be concise, data-driven, and actionable."
+      }
+    },
+    {
+      "id": "io-telegram-out",
+      "type": "io/telegram",
+      "label": "Telegram Out",
+      "config": { "direction": "output" }
+    }
+  ],
+  "connections": [
+    { "from": "io-telegram-in", "to": "brain-claude" },
+    { "from": "brain-claude", "to": "io-telegram-out" }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "blueprint": "banking-agent",
+  "version": 1,
+  "task": "Generate a brief GTM status report: 45 prospects, 8 demos, 2 closing, avg deal $200/mo",
+  "timestamp": "2026-04-13T12:54:21.019132",
+  "metrics": {
+    "time_to_completion_ms": 21064.7,
+    "total_tokens": 582,
+    "tokens_in": 3,
+    "tokens_out": 579,
+    "task_completed": true,
+    "task_correctness_score": 0.0,
+    "task_correctness_reasoning": ""
+  },
+  "component_metrics": {
+    "io-telegram-in": {
+      "type": "io/telegram",
+      "latency_ms": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    },
+    "brain-claude": {
+      "type": "brain/claude",
+      "latency_ms": 21064.4,
+      "tokens_in": 3,
+      "tokens_out": 579
+    },
+    "io-telegram-out": {
+      "type": "io/telegram",
+      "latency_ms": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    }
+  },
+  "output": "## GTM Status Report \u2014 B2B Banking\n**Week of Apr 13, 2026**\n\n---\n\n### Pipeline Snapshot\n\n| Stage | Count | Conversion | Value |\n|-------|-------|------------|-------|\n| Prospects | 45 | \u2014 | \u2014 |\n| Demos | 8 | **17.8%** prospect\u2192demo | $1,600/mo |\n| Closing | 2 | **25.0%** demo\u2192close | $400/mo |\n\n---\n\n### Key Metrics\n\n- **Pipeline velocity:** 45 \u2192 8 \u2192 2 (healthy top-of-funnel drop-off)\n- **Projected MRR (if both close):** $400/mo\n- **Avg deal size:** $200/mo \u2014 **below $20 ARPU target** \u26a0\ufe0f\n- **Demo \u2192 Close rate:** 25% \u2014 solid, but sample size is small\n\n---\n\n### Signals\n\n**\ud83d\udfe1 Unit economics still broken.** $200/mo per account is the ceiling to pressure. The driving question \u2014 *can we fix ARPU to >$20?* \u2014 isn't answered by these deals unless you're pricing per seat/transaction, not flat.\n\n**\ud83d\udfe2 Demo conversion (17.8%) is respectable** for cold outbound. Suggests ICP fit is decent.\n\n**\ud83d\udd34 2 closings \u2260 PMF.** It's a signal, not a pattern.\n\n---\n\n### 3 Actions This Week\n\n1. **Audit the 2 closing deals** \u2014 what's driving urgency? Can you replicate that signal in the 6 remaining demo'd prospects?\n2. **Push ARPU:** Are the 2 closing deals flat-fee or usage-based? If flat \u2014 introduce a usage tier before they sign.\n3. **Qualify the 37 un-demo'd prospects harder** \u2014 fewer demos at higher ACV beats more demos at $200/mo.\n\n---\n\n> **Bottom line:** Funnel is moving. Economics aren't fixed yet. Don't celebrate the close \u2014 fix the price."
+}

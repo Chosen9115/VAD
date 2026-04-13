@@ -1,0 +1,268 @@
+{
+  "categories": {
+    "brain": {
+      "label": "Brains",
+      "color": "#8B5CF6",
+      "types": {
+        "brain/claude": {
+          "label": "Claude",
+          "config": {
+            "model": { "type": "select", "options": ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5-20251001"], "default": "claude-sonnet-4-6" },
+            "max_tokens": { "type": "number", "default": 4096 },
+            "system_prompt": { "type": "textarea", "default": "" }
+          },
+          "inputs": ["task"],
+          "outputs": ["response"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms"]
+        },
+        "brain/claude-code": {
+          "label": "Claude Code",
+          "config": {
+            "timeout_seconds": { "type": "number", "default": 60 }
+          },
+          "inputs": ["task"],
+          "outputs": ["response"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms"]
+        },
+        "brain/gemma": {
+          "label": "Gemma",
+          "config": {
+            "endpoint": { "type": "text", "default": "http://localhost:11434" },
+            "model": { "type": "text", "default": "gemma3" }
+          },
+          "inputs": ["task"],
+          "outputs": ["response"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms"]
+        }
+      }
+    },
+    "gate": {
+      "label": "Gates",
+      "color": "#F59E0B",
+      "types": {
+        "gate/reinterpreter": {
+          "label": "Reinterpreter",
+          "config": {
+            "model": { "type": "select", "options": ["claude-haiku-4-5-20251001", "claude-sonnet-4-6"], "default": "claude-haiku-4-5-20251001" },
+            "prompt": { "type": "textarea", "default": "Rewrite this request as a structured task specification" }
+          },
+          "inputs": ["input"],
+          "outputs": ["transformed"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms"]
+        },
+        "gate/revision": {
+          "label": "Revision",
+          "config": {
+            "model": { "type": "select", "options": ["claude-haiku-4-5-20251001", "claude-sonnet-4-6"], "default": "claude-haiku-4-5-20251001" },
+            "prompt": { "type": "textarea", "default": "Review for accuracy and completeness. Fix issues." }
+          },
+          "inputs": ["draft"],
+          "outputs": ["revised"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms", "revisions_made"]
+        },
+        "gate/second-opinion": {
+          "label": "Second Opinion",
+          "config": {
+            "model": { "type": "select", "options": ["gemma3", "claude-haiku-4-5-20251001"], "default": "gemma3" },
+            "prompt": { "type": "textarea", "default": "Rate correctness 1-10, flag issues" },
+            "threshold": { "type": "number", "default": 7 },
+            "max_loops": { "type": "number", "default": 2 }
+          },
+          "inputs": ["draft"],
+          "outputs": ["validated"],
+          "metrics": ["tokens_in", "tokens_out", "latency_ms", "score", "loops"]
+        }
+      }
+    },
+    "memory": {
+      "label": "Memory",
+      "color": "#3B82F6",
+      "types": {
+        "memory/file-based": {
+          "label": "File Memory",
+          "config": {
+            "path": { "type": "text", "default": "memory/" },
+            "tier_system": { "type": "checkbox", "default": true }
+          },
+          "inputs": ["query"],
+          "outputs": ["context"],
+          "metrics": ["entries_loaded", "tokens_loaded"]
+        },
+        "memory/vector": {
+          "label": "Vector Store",
+          "config": {
+            "provider": { "type": "text", "default": "" },
+            "collection": { "type": "text", "default": "" }
+          },
+          "inputs": ["query"],
+          "outputs": ["context"],
+          "metrics": ["entries_retrieved", "search_latency_ms"]
+        }
+      }
+    },
+    "skills": {
+      "label": "Skills",
+      "color": "#10B981",
+      "types": {
+        "skills/library": {
+          "label": "Skill Library",
+          "config": {
+            "path": { "type": "text", "default": "memory/skills/" },
+            "demand_paged": { "type": "checkbox", "default": true }
+          },
+          "inputs": ["context"],
+          "outputs": ["matched_skills"],
+          "metrics": ["skills_loaded", "skills_matched"]
+        }
+      }
+    },
+    "data": {
+      "label": "Data Sources",
+      "color": "#06B6D4",
+      "types": {
+        "data/api": {
+          "label": "API",
+          "config": {
+            "base_url": { "type": "text", "default": "" },
+            "auth_env": { "type": "text", "default": "" }
+          },
+          "inputs": ["request"],
+          "outputs": ["response"],
+          "metrics": ["calls_made", "latency_ms"]
+        },
+        "data/database": {
+          "label": "Database",
+          "config": {
+            "db_type": { "type": "select", "options": ["duckdb", "postgres", "sqlite"], "default": "duckdb" },
+            "connection": { "type": "text", "default": "" }
+          },
+          "inputs": ["query"],
+          "outputs": ["results"],
+          "metrics": ["queries_run", "latency_ms"]
+        }
+      }
+    },
+    "controller": {
+      "label": "Controllers",
+      "color": "#EC4899",
+      "types": {
+        "controller/homeostasis": {
+          "label": "Homeostasis",
+          "config": {
+            "states": { "type": "text", "default": "hibernation,steward,base,interactive,deep" },
+            "idle_timeout_min": { "type": "number", "default": 10 },
+            "daily_budget": { "type": "number", "default": 5.00 }
+          },
+          "inputs": ["system_state"],
+          "outputs": ["metabolic_state"],
+          "metrics": ["state_transitions", "current_state"]
+        },
+        "controller/executor": {
+          "label": "Action Executor",
+          "config": {
+            "two_phase": { "type": "checkbox", "default": true },
+            "failure_annotation": { "type": "checkbox", "default": true }
+          },
+          "inputs": ["actions"],
+          "outputs": ["results"],
+          "metrics": ["actions_executed", "actions_blocked", "actions_failed"]
+        },
+        "controller/reflection": {
+          "label": "Reflection",
+          "config": {
+            "episode_path": { "type": "text", "default": "memory/episodes/" },
+            "track_metrics": { "type": "checkbox", "default": true },
+            "track_cost": { "type": "checkbox", "default": true }
+          },
+          "inputs": ["cycle_data"],
+          "outputs": ["episode"],
+          "metrics": ["episodes_written", "cost_tracked"]
+        },
+        "controller/spawner": {
+          "label": "Agent Spawner",
+          "config": {
+            "max_concurrent": { "type": "number", "default": 3 },
+            "timeout_minutes": { "type": "number", "default": 10 },
+            "command": { "type": "text", "default": "claude --print" }
+          },
+          "inputs": ["task"],
+          "outputs": ["report"],
+          "metrics": ["agents_spawned", "latency_ms"]
+        },
+        "controller/consolidation": {
+          "label": "Consolidation",
+          "config": {
+            "schedule": { "type": "text", "default": "3:00 AM" },
+            "model": { "type": "select", "options": ["claude-opus-4-6", "claude-sonnet-4-6"], "default": "claude-opus-4-6" }
+          },
+          "inputs": ["daily_episodes"],
+          "outputs": ["insights"],
+          "metrics": ["memories_pruned", "insights_generated", "skills_deprecated"]
+        }
+      }
+    },
+    "filter": {
+      "label": "Filters",
+      "color": "#A855F7",
+      "types": {
+        "filter/perception": {
+          "label": "Perception",
+          "config": {
+            "sources": { "type": "text", "default": "telegram,slack,file_inbox" },
+            "poll_interval_s": { "type": "number", "default": 30 }
+          },
+          "inputs": ["channels"],
+          "outputs": ["raw_inputs"],
+          "metrics": ["inputs_collected", "sources_polled"]
+        },
+        "filter/attention": {
+          "label": "Attention",
+          "config": {
+            "threshold": { "type": "number", "default": 0.3 },
+            "novelty_weight": { "type": "number", "default": 0.4 },
+            "urgency_weight": { "type": "number", "default": 0.3 },
+            "relevance_weight": { "type": "number", "default": 0.3 }
+          },
+          "inputs": ["raw_inputs"],
+          "outputs": ["attended_inputs"],
+          "metrics": ["inputs_scored", "inputs_passed", "inputs_filtered"]
+        },
+        "filter/trust": {
+          "label": "Trust Gate",
+          "config": {
+            "level": { "type": "select", "options": ["L0 Observer", "L1 Responder", "L2 Proactive", "L3 Autonomous", "L4 Evolving"], "default": "L1 Responder" },
+            "auto_promote": { "type": "checkbox", "default": true }
+          },
+          "inputs": ["actions"],
+          "outputs": ["allowed_actions"],
+          "metrics": ["actions_allowed", "actions_blocked"]
+        }
+      }
+    },
+    "io": {
+      "label": "I/O Channels",
+      "color": "#6B7280",
+      "types": {
+        "io/telegram": {
+          "label": "Telegram",
+          "config": {
+            "direction": { "type": "select", "options": ["input", "output", "bidirectional"], "default": "bidirectional" }
+          },
+          "inputs": ["message"],
+          "outputs": ["message"],
+          "metrics": ["message_count"]
+        },
+        "io/slack": {
+          "label": "Slack",
+          "config": {
+            "direction": { "type": "select", "options": ["input", "output", "bidirectional"], "default": "bidirectional" },
+            "channel": { "type": "text", "default": "" }
+          },
+          "inputs": ["message"],
+          "outputs": ["message"],
+          "metrics": ["message_count"]
+        }
+      }
+    }
+  }
+}

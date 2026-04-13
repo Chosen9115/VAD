@@ -1,0 +1,166 @@
+{
+  "blueprint": {
+    "name": "hermes-os",
+    "version": 1,
+    "created": "2026-04-13",
+    "description": "Hermes Agent OS — persistent cognitive loop with metabolic control, attention filtering, demand-paged context, trust-gated actions, and post-cycle reflection"
+  },
+  "components": [
+    {
+      "id": "homeostasis",
+      "type": "controller/homeostasis",
+      "label": "Homeostasis",
+      "config": {
+        "states": "hibernation,steward,base,interactive,deep",
+        "idle_timeout_min": 10,
+        "daily_budget": 5.00
+      }
+    },
+    {
+      "id": "telegram-in",
+      "type": "io/telegram",
+      "label": "Telegram",
+      "config": { "direction": "input" }
+    },
+    {
+      "id": "slack-in",
+      "type": "io/slack",
+      "label": "Slack",
+      "config": {
+        "direction": "input",
+        "channel": "#smith-dench, #agent-smith"
+      }
+    },
+    {
+      "id": "perception",
+      "type": "filter/perception",
+      "label": "Perception",
+      "config": {
+        "sources": "telegram,slack,file_inbox,calendar",
+        "poll_interval_s": 30
+      }
+    },
+    {
+      "id": "attention",
+      "type": "filter/attention",
+      "label": "Attention",
+      "config": {
+        "threshold": 0.3,
+        "novelty_weight": 0.4,
+        "urgency_weight": 0.3,
+        "relevance_weight": 0.3
+      }
+    },
+    {
+      "id": "memory-actr",
+      "type": "memory/file-based",
+      "label": "ACT-R Memory",
+      "config": {
+        "path": "/hermes/memory/",
+        "tier_system": true
+      }
+    },
+    {
+      "id": "skills",
+      "type": "skills/library",
+      "label": "Skill Library",
+      "config": {
+        "path": "/hermes/memory/skills/",
+        "demand_paged": true
+      }
+    },
+    {
+      "id": "brain",
+      "type": "brain/claude",
+      "label": "Claude Brain",
+      "config": {
+        "model": "claude-sonnet-4-6",
+        "max_tokens": 4096,
+        "system_prompt": "Identity + Carlos profile + relationship + working memory + skill index + loaded skills + recent episodes + activated knowledge (~10.5K tokens demand-paged)"
+      }
+    },
+    {
+      "id": "trust-gate",
+      "type": "filter/trust",
+      "label": "Trust Gate",
+      "config": {
+        "level": "L4 Evolving",
+        "auto_promote": true
+      }
+    },
+    {
+      "id": "executor",
+      "type": "controller/executor",
+      "label": "Action Executor",
+      "config": {
+        "two_phase": true,
+        "failure_annotation": true
+      }
+    },
+    {
+      "id": "telegram-out",
+      "type": "io/telegram",
+      "label": "Telegram Out",
+      "config": { "direction": "output" }
+    },
+    {
+      "id": "slack-out",
+      "type": "io/slack",
+      "label": "Slack Out",
+      "config": {
+        "direction": "output",
+        "channel": "#smith-dench"
+      }
+    },
+    {
+      "id": "spawner",
+      "type": "controller/spawner",
+      "label": "Agent Spawner",
+      "config": {
+        "max_concurrent": 3,
+        "timeout_minutes": 10,
+        "command": "claude --print"
+      }
+    },
+    {
+      "id": "reflection",
+      "type": "controller/reflection",
+      "label": "Reflection",
+      "config": {
+        "episode_path": "/hermes/memory/episodes/",
+        "track_metrics": true,
+        "track_cost": true
+      }
+    },
+    {
+      "id": "consolidation",
+      "type": "controller/consolidation",
+      "label": "Consolidation",
+      "config": {
+        "schedule": "3:00 AM",
+        "model": "claude-opus-4-6"
+      }
+    }
+  ],
+  "connections": [
+    { "from": "homeostasis", "to": "perception", "label": "metabolic state → cycle timing" },
+    { "from": "telegram-in", "to": "perception", "label": "messages from Carlos" },
+    { "from": "slack-in", "to": "perception", "label": "channel messages" },
+    { "from": "perception", "to": "attention", "label": "raw inputs with metadata" },
+    { "from": "attention", "to": "brain", "label": "attended inputs only" },
+    { "from": "memory-actr", "to": "brain", "label": "activated memories (top-k)" },
+    { "from": "skills", "to": "brain", "label": "matched skills (top-3)" },
+    { "from": "brain", "to": "trust-gate", "label": "proposed actions" },
+    { "from": "trust-gate", "to": "executor", "label": "allowed actions" },
+    { "from": "executor", "to": "telegram-out", "label": "narration messages" },
+    { "from": "executor", "to": "slack-out", "label": "slack messages" },
+    { "from": "executor", "to": "spawner", "label": "spawn_agent actions" },
+    { "from": "executor", "to": "memory-actr", "label": "memory writes" },
+    { "from": "executor", "to": "reflection", "label": "cycle results" },
+    { "from": "brain", "to": "reflection", "label": "thoughts + episode" },
+    { "from": "reflection", "to": "memory-actr", "label": "episode → episodes/*.jsonl" },
+    { "from": "reflection", "to": "homeostasis", "label": "metrics → cost tracking" },
+    { "from": "consolidation", "to": "memory-actr", "label": "nightly: prune + synthesize" },
+    { "from": "consolidation", "to": "skills", "label": "nightly: deprecate unused skills" }
+  ]
+}

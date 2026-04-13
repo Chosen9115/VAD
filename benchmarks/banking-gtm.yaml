@@ -1,0 +1,20 @@
+# Banking GTM Report Benchmark
+# Tests how well an agent architecture generates a GTM sprint report
+
+task: >
+  Generate a concise GTM (go-to-market) status report for a B2B banking product
+  targeting logistics companies in the US-Mexico corridor. The product helps
+  businesses manage cross-border payments with lower fees than traditional banks.
+  We're in week 2 of an outbound sprint. Assume we have 45 prospects in pipeline,
+  8 in demo stage, 2 in closing. Average deal size is $200/month.
+  Report should include: funnel breakdown, conversion rates, projected revenue,
+  and top 3 action items for next week.
+
+rubric:
+  - Includes funnel breakdown by stage with numbers
+  - Calculates conversion rates between stages
+  - Projects monthly recurring revenue from pipeline
+  - Identifies specific action items (not generic advice)
+  - Mentions the US-Mexico corridor / cross-border context
+  - Report is concise (under 500 words)
+  - Uses data provided, doesn't hallucinate numbers

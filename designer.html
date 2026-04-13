@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Architect</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #141414;
+      --surface-2: #1e1e1e;
+      --surface-3: #282828;
+      --border: #2a2a2a;
+      --text: #e5e5e5;
+      --text-dim: #777;
+      --accent: #8B5CF6;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 200px 1fr 260px;
+      grid-template-rows: 44px 1fr;
+      height: 100vh;
+    }
+
+    /* ── Toolbar ─────────────────────────── */
+    .toolbar {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .toolbar .logo { font-weight: 700; font-size: 13px; color: var(--accent); margin-right: 4px; }
+    .toolbar input[type="text"] {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 3px 8px; border-radius: 4px; font-size: 12px; width: 140px;
+    }
+    .toolbar .version-input { width: 32px; text-align: center; }
+    .toolbar .sep { width: 1px; height: 20px; background: var(--border); }
+    .toolbar button {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer;
+    }
+    .toolbar button:hover { background: var(--surface-3); }
+    .toolbar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Breadcrumb */
+    .breadcrumb {
+      display: flex; align-items: center; gap: 4px; margin-left: 8px;
+      font-size: 11px; color: var(--text-dim);
+    }
+    .breadcrumb span { cursor: pointer; }
+    .breadcrumb span:hover { color: var(--text); }
+    .breadcrumb .crumb-sep { color: #333; }
+    .breadcrumb .crumb-current { color: var(--text); font-weight: 600; }
+
+    .version-tabs { display: flex; gap: 2px; margin-left: auto; }
+    .version-tabs button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* ── Palette ─────────────────────────── */
+    .palette {
+      grid-column: 1; grid-row: 2;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 10px;
+    }
+    .palette h3 {
+      font-size: 9px; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--text-dim); margin: 10px 0 4px;
+    }
+    .palette h3:first-child { margin-top: 0; }
+    .palette-item {
+      display: flex; align-items: center; gap: 7px;
+      padding: 5px 7px; border-radius: 5px; cursor: grab;
+      font-size: 12px; user-select: none;
+    }
+    .palette-item:hover { background: var(--surface-2); }
+    .palette-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+    /* ── Canvas ──────────────────────────── */
+    .canvas-wrap {
+      grid-column: 2; grid-row: 2;
+      position: relative; overflow: hidden;
+      background: var(--bg);
+    }
+    .canvas {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%;
+    }
+    .canvas svg {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+    }
+    .canvas svg polyline, .canvas svg line {
+      fill: none; stroke-width: 1.5; stroke-linecap: round;
+    }
+
+    /* Nodes */
+    .node {
+      position: absolute; border-radius: 8px; border: 1.5px solid;
+      background: var(--surface); min-width: 140px; max-width: 280px; cursor: grab;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      transition: box-shadow 0.15s;
+    }
+    .node:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+    .node.selected { box-shadow: 0 0 0 2px rgba(139,92,246,0.4); }
+    .node.expandable { cursor: pointer; }
+    .node.expandable .node-head::after {
+      content: ''; position: absolute; right: 10px; top: 50%;
+      width: 6px; height: 6px; border-right: 1.5px solid; border-bottom: 1.5px solid;
+      border-color: inherit; transform: translateY(-50%) rotate(-45deg); opacity: 0.4;
+    }
+
+    .node-head {
+      position: relative;
+      padding: 6px 28px 6px 10px; font-size: 11px; font-weight: 600;
+      display: flex; align-items: center; gap: 5px;
+      border-bottom: 1px solid var(--border); border-radius: 7px 7px 0 0;
+    }
+    .node-head .dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+    .node-body {
+      padding: 5px 10px 6px; font-size: 10px; color: var(--text-dim); line-height: 1.4;
+    }
+    .node-tag {
+      font-size: 8px; padding: 1px 4px; border-radius: 2px;
+      display: inline-block; margin-top: 2px;
+    }
+
+    /* Ports */
+    .port {
+      position: absolute; width: 10px; height: 10px;
+      background: var(--surface-3); border: 1.5px solid #444;
+      border-radius: 50%; cursor: crosshair; z-index: 10;
+      pointer-events: all;
+    }
+    .port:hover { background: var(--accent); border-color: var(--accent); }
+    .port-in { left: -5px; top: 50%; transform: translateY(-50%); }
+    .port-out { right: -5px; top: 50%; transform: translateY(-50%); }
+
+    /* Instructions block */
+    .node-instructions {
+      padding: 4px 10px 5px; font-size: 9px; color: #9CA3AF;
+      border-top: 1px solid var(--border);
+      font-family: 'SF Mono', 'Menlo', monospace;
+      line-height: 1.35; white-space: pre-wrap;
+      max-height: 60px; overflow: hidden;
+    }
+    .node-instructions:empty { display: none; }
+
+    /* Metrics badges */
+    .node-metrics {
+      display: flex; gap: 4px; padding: 3px 10px 5px; font-size: 9px;
+    }
+    .metric-badge {
+      background: var(--surface-3); padding: 1px 5px; border-radius: 2px; color: var(--text-dim);
+    }
+    .metric-badge span { color: var(--text); font-weight: 600; }
+
+    /* ── Config Panel ────────────────────── */
+    .config-panel {
+      grid-column: 3; grid-row: 2;
+      background: var(--surface); border-left: 1px solid var(--border);
+      overflow-y: auto; padding: 14px;
+    }
+    .config-panel h3 { font-size: 12px; font-weight: 600; margin-bottom: 10px; }
+    .config-panel .empty-state { color: var(--text-dim); font-size: 11px; text-align: center; margin-top: 32px; }
+    .config-panel label {
+      display: block; font-size: 10px; color: var(--text-dim); margin: 8px 0 3px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .config-panel input[type="text"],
+    .config-panel input[type="number"],
+    .config-panel select,
+    .config-panel textarea {
+      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 5px 7px; border-radius: 4px; font-size: 11px; font-family: inherit;
+    }
+    .config-panel textarea { resize: vertical; min-height: 50px; }
+    .config-panel .checkbox-wrap { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+    .config-panel .node-type-badge {
+      display: inline-block; font-size: 9px; padding: 2px 6px; border-radius: 3px; margin-bottom: 10px;
+    }
+    .config-panel .delete-node {
+      margin-top: 14px; width: 100%; background: transparent; border: 1px solid #ef4444;
+      color: #ef4444; padding: 5px; border-radius: 4px; font-size: 11px; cursor: pointer;
+    }
+    .config-panel .delete-node:hover { background: #ef4444; color: #fff; }
+    .config-panel .drill-btn {
+      margin-top: 8px; width: 100%; background: var(--accent); border: none;
+      color: #fff; padding: 5px; border-radius: 4px; font-size: 11px; cursor: pointer;
+    }
+
+    /* Colors */
+    .c-io     { border-color: #6B7280; } .c-io .node-head { background: #6B728012; } .c-io .dot { background: #6B7280; }
+    .c-filter { border-color: #A855F7; } .c-filter .node-head { background: #A855F712; } .c-filter .dot { background: #A855F7; }
+    .c-brain  { border-color: #8B5CF6; } .c-brain .node-head { background: #8B5CF612; } .c-brain .dot { background: #8B5CF6; }
+    .c-memory { border-color: #3B82F6; } .c-memory .node-head { background: #3B82F612; } .c-memory .dot { background: #3B82F6; }
+    .c-skills { border-color: #10B981; } .c-skills .node-head { background: #10B98112; } .c-skills .dot { background: #10B981; }
+    .c-ctrl   { border-color: #EC4899; } .c-ctrl .node-head { background: #EC489912; } .c-ctrl .dot { background: #EC4899; }
+    .c-gate   { border-color: #F59E0B; } .c-gate .node-head { background: #F59E0B12; } .c-gate .dot { background: #F59E0B; }
+    .c-data   { border-color: #06B6D4; } .c-data .node-head { background: #06B6D412; } .c-data .dot { background: #06B6D4; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 6px; font-size: 11px; z-index: 9999;
+      opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    #file-import, #results-import { display: none; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <span class="logo">Agent Architect</span>
+    <div class="sep"></div>
+    <input type="text" id="bp-name" value="hermes-os">
+    <span style="color:var(--text-dim)">v</span>
+    <input type="text" class="version-input" id="bp-version" value="1">
+    <div class="sep"></div>
+    <button onclick="exportBlueprint()">Export</button>
+    <button onclick="document.getElementById('file-import').click()">Import</button>
+    <input type="file" id="file-import" accept=".json" onchange="importBlueprint(event)">
+    <button onclick="clearCanvas()">Clear</button>
+    <div class="sep"></div>
+    <button onclick="document.getElementById('results-import').click()">Load Results</button>
+    <input type="file" id="results-import" accept=".json" onchange="loadResults(event)">
+    <div class="breadcrumb" id="breadcrumb"></div>
+    <div class="version-tabs" id="version-tabs"></div>
+    <button class="primary" onclick="saveVersion()">Save</button>
+  </div>
+
+  <!-- Palette -->
+  <div class="palette" id="palette"></div>
+
+  <!-- Canvas -->
+  <div class="canvas-wrap" id="canvas-wrap">
+    <div class="canvas" id="canvas">
+      <svg id="connections-svg"></svg>
+    </div>
+  </div>
+
+  <!-- Config Panel -->
+  <div class="config-panel" id="config-panel">
+    <h3>Properties</h3>
+    <div class="empty-state">Select a component</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════
+// REGISTRY
+// ════════════════════════════════════════════════
+const REGISTRY = {
+  brain:  { label:"Brains",      color:"#8B5CF6", css:"c-brain", types: {
+    "brain/claude":      { label:"Claude",      config:{ model:{type:"select",options:["claude-sonnet-4-6","claude-opus-4-6","claude-haiku-4-5-20251001"],default:"claude-sonnet-4-6"}, max_tokens:{type:"number",default:4096}, system_prompt:{type:"textarea",default:""} }},
+    "brain/claude-code": { label:"Claude Code",  config:{ timeout_seconds:{type:"number",default:60} }},
+    "brain/gemma":       { label:"Gemma",        config:{ endpoint:{type:"text",default:"http://localhost:11434"}, model:{type:"text",default:"gemma3"} }},
+  }},
+  gate:   { label:"Gates",       color:"#F59E0B", css:"c-gate", types: {
+    "gate/reinterpreter":  { label:"Reinterpreter",  config:{ model:{type:"select",options:["claude-haiku-4-5-20251001","claude-sonnet-4-6"],default:"claude-haiku-4-5-20251001"}, prompt:{type:"textarea",default:"Rewrite as structured task spec"} }},
+    "gate/revision":       { label:"Revision",        config:{ model:{type:"select",options:["claude-haiku-4-5-20251001","claude-sonnet-4-6"],default:"claude-haiku-4-5-20251001"}, prompt:{type:"textarea",default:"Review for accuracy. Fix issues."} }},
+    "gate/second-opinion": { label:"Second Opinion",  config:{ model:{type:"select",options:["gemma3","claude-haiku-4-5-20251001"],default:"gemma3"}, prompt:{type:"textarea",default:"Rate correctness 1-10"}, threshold:{type:"number",default:7}, max_loops:{type:"number",default:2} }},
+  }},
+  filter: { label:"Filters",     color:"#A855F7", css:"c-filter", types: {
+    "filter/perception": { label:"Perception",  config:{ sources:{type:"text",default:"telegram,slack,inbox"}, poll_interval_s:{type:"number",default:30} }},
+    "filter/attention":  { label:"Attention",    config:{ threshold:{type:"number",default:0.3}, novelty_weight:{type:"number",default:0.4}, urgency_weight:{type:"number",default:0.3}, relevance_weight:{type:"number",default:0.3} }},
+    "filter/trust":      { label:"Trust Gate",   config:{ level:{type:"select",options:["L0 Observer","L1 Responder","L2 Proactive","L3 Autonomous","L4 Evolving"],default:"L1 Responder"}, auto_promote:{type:"checkbox",default:true} }},
+  }},
+  controller: { label:"Controllers", color:"#EC4899", css:"c-ctrl", types: {
+    "controller/homeostasis":   { label:"Homeostasis",     config:{ states:{type:"text",default:"hibernation,steward,base,interactive,deep"}, daily_budget:{type:"number",default:5} }},
+    "controller/executor":      { label:"Action Executor", config:{ two_phase:{type:"checkbox",default:true}, failure_annotation:{type:"checkbox",default:true} }},
+    "controller/reflection":    { label:"Reflection",      config:{ episode_path:{type:"text",default:"memory/episodes/"}, track_cost:{type:"checkbox",default:true} }},
+    "controller/spawner":       { label:"Agent Spawner",   config:{ max_concurrent:{type:"number",default:3}, timeout_minutes:{type:"number",default:10} }},
+    "controller/consolidation": { label:"Consolidation",   config:{ schedule:{type:"text",default:"3:00 AM"}, model:{type:"select",options:["claude-opus-4-6","claude-sonnet-4-6"],default:"claude-opus-4-6"} }},
+  }},
+  memory: { label:"Memory",      color:"#3B82F6", css:"c-memory", types: {
+    "memory/file-based": { label:"File Memory",   config:{ path:{type:"text",default:"memory/"}, tier_system:{type:"checkbox",default:true} }},
+    "memory/vector":     { label:"Vector Store",  config:{ provider:{type:"text",default:""}, collection:{type:"text",default:""} }},
+  }},
+  skills: { label:"Skills",      color:"#10B981", css:"c-skills", types: {
+    "skills/library": { label:"Skill Library", config:{ path:{type:"text",default:"memory/skills/"}, demand_paged:{type:"checkbox",default:true} }},
+  }},
+  data:   { label:"Data Sources", color:"#06B6D4", css:"c-data", types: {
+    "data/api":      { label:"API",      config:{ base_url:{type:"text",default:""}, auth_env:{type:"text",default:""} }},
+    "data/database": { label:"Database", config:{ db_type:{type:"select",options:["duckdb","postgres","sqlite"],default:"duckdb"}, connection:{type:"text",default:""} }},
+  }},
+  io:     { label:"I/O Channels", color:"#6B7280", css:"c-io", types: {
+    "io/telegram": { label:"Telegram", config:{ direction:{type:"select",options:["input","output","bidirectional"],default:"bidirectional"} }},
+    "io/slack":    { label:"Slack",    config:{ direction:{type:"select",options:["input","output","bidirectional"],default:"bidirectional"}, channel:{type:"text",default:""} }},
+  }},
+};
+
+function getTypeDef(typeKey) {
+  for (const cat of Object.values(REGISTRY)) {
+    if (cat.types[typeKey]) return { ...cat.types[typeKey], color: cat.color, css: cat.css };
+  }
+  return null;
+}
+
+// ════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════
+let nodes = {};        // id → {id, type, label, config, x, y, w, h, children, description}
+let connections = [];   // [{from, to}]
+let selectedId = null;
+let dragState = null;   // {id, offsetX, offsetY} during drag
+let connectState = null; // {fromId} during port drag
+let breadcrumb = [];    // [{label, nodes, connections}]
+let savedVersions = {};
+let loadedResults = {};
+let nextId = 1;
+
+// ════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════
+document.addEventListener("DOMContentLoaded", () => {
+  buildPalette();
+  setupCanvasEvents();
+  render();
+  loadFromLocalStorage();
+});
+
+// ════════════════════════════════════════════════
+// PALETTE
+// ════════════════════════════════════════════════
+function buildPalette() {
+  const el = document.getElementById("palette");
+  for (const [catKey, cat] of Object.entries(REGISTRY)) {
+    const h = document.createElement("h3");
+    h.textContent = cat.label;
+    el.appendChild(h);
+    for (const [typeKey, typeDef] of Object.entries(cat.types)) {
+      const item = document.createElement("div");
+      item.className = "palette-item";
+      item.draggable = true;
+      item.innerHTML = `<div class="palette-dot" style="background:${cat.color}"></div>${typeDef.label}`;
+      item.addEventListener("dragstart", e => {
+        e.dataTransfer.setData("type", typeKey);
+        e.dataTransfer.effectAllowed = "copy";
+      });
+      el.appendChild(item);
+    }
+  }
+}
+
+// ════════════════════════════════════════════════
+// NODE MANAGEMENT
+// ════════════════════════════════════════════════
+function addNode(typeKey, x, y, opts = {}) {
+  const def = getTypeDef(typeKey);
+  if (!def) return null;
+  const id = opts.id || `n${nextId++}`;
+  const config = {};
+  for (const [k, v] of Object.entries(def.config || {})) config[k] = v.default;
+  if (opts.config) Object.assign(config, opts.config);
+  nodes[id] = {
+    id, type: typeKey, label: opts.label || def.label,
+    config, x, y, w: 155, h: 65,
+    children: opts.children || null,
+    description: opts.description || "",
+    instructions: opts.instructions || "",
+    writes_to: opts.writes_to || "",
+    reads_from: opts.reads_from || "",
+  };
+  render();
+  autoSave();
+  return id;
+}
+
+function removeNode(id) {
+  delete nodes[id];
+  connections = connections.filter(c => c.from !== id && c.to !== id);
+  if (selectedId === id) { selectedId = null; renderConfigPanel(); }
+  render();
+  autoSave();
+}
+
+function addConnection(fromId, toId) {
+  if (fromId === toId) return;
+  if (connections.some(c => c.from === fromId && c.to === toId)) return;
+  connections.push({ from: fromId, to: toId });
+  render();
+  autoSave();
+}
+
+// ════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════
+function render() {
+  renderNodes();
+  renderConnections();
+  renderBreadcrumb();
+}
+
+function renderNodes() {
+  const canvas = document.getElementById("canvas");
+  // Remove old node elements (keep SVG)
+  canvas.querySelectorAll(".node").forEach(el => el.remove());
+
+  for (const node of Object.values(nodes)) {
+    const def = getTypeDef(node.type);
+    if (!def) continue;
+    const el = document.createElement("div");
+    el.className = `node ${def.css}${node.id === selectedId ? " selected" : ""}${node.children ? " expandable" : ""}`;
+    el.id = `node-${node.id}`;
+    el.style.left = node.x + "px";
+    el.style.top = node.y + "px";
+    el.style.minWidth = node.w + "px";
+
+    let bodyHtml = `<span style="font-size:9px;color:${def.color}66">${node.type}</span>`;
+    if (node.description) bodyHtml += `<br>${node.description}`;
+    if (node.reads_from) bodyHtml += `<br><span style="color:#3B82F6">reads:</span> ${node.reads_from}`;
+    if (node.writes_to) bodyHtml += `<br><span style="color:#10B981">writes:</span> ${node.writes_to}`;
+
+    const instrPreview = node.instructions ? node.instructions.slice(0, 120) + (node.instructions.length > 120 ? "..." : "") : "";
+
+    el.innerHTML = `
+      <div class="port port-in"></div>
+      <div class="node-head"><div class="dot" style="background:${def.color}"></div>${node.label}</div>
+      <div class="node-body">${bodyHtml}</div>
+      <div class="node-instructions">${instrPreview}</div>
+      <div class="node-metrics" id="metrics-${node.id}"></div>
+      <div class="port port-out"></div>
+    `;
+
+    // Click to select
+    el.addEventListener("mousedown", e => {
+      if (e.target.classList.contains("port")) return;
+      e.stopPropagation();
+      selectedId = node.id;
+      renderConfigPanel();
+      renderNodes(); // re-render to update selection
+      // Start drag
+      dragState = { id: node.id, offsetX: e.clientX - node.x, offsetY: e.clientY - node.y };
+    });
+
+    // Double-click to drill into children
+    el.addEventListener("dblclick", e => {
+      e.stopPropagation();
+      if (node.children) drillInto(node.id);
+    });
+
+    // Port events for connecting
+    const portOut = el.querySelector(".port-out");
+    portOut.addEventListener("mousedown", e => {
+      e.stopPropagation();
+      connectState = { fromId: node.id };
+    });
+
+    const portIn = el.querySelector(".port-in");
+    portIn.addEventListener("mouseup", e => {
+      e.stopPropagation();
+      if (connectState && connectState.fromId !== node.id) {
+        addConnection(connectState.fromId, node.id);
+      }
+      connectState = null;
+    });
+
+    canvas.appendChild(el);
+
+    // Measure actual height
+    node.w = el.offsetWidth;
+    node.h = el.offsetHeight;
+  }
+}
+
+function renderConnections() {
+  const svg = document.getElementById("connections-svg");
+  svg.innerHTML = "";
+
+  for (const conn of connections) {
+    const from = nodes[conn.from];
+    const to = nodes[conn.to];
+    if (!from || !to) continue;
+
+    const fromDef = getTypeDef(from.type);
+    const isForward = from.x < to.x;
+    const isFeedback = from.x >= to.x;
+
+    // Source: right-center of from node
+    const x1 = from.x + from.w;
+    const y1 = from.y + from.h / 2;
+    // Target: left-center of to node
+    const x2 = to.x;
+    const y2 = to.y + to.h / 2;
+
+    let points;
+    if (isForward) {
+      // Forward: orthogonal right→down/up→right
+      const midX = (x1 + x2) / 2;
+      points = `${x1},${y1} ${midX},${y1} ${midX},${y2} ${x2},${y2}`;
+    } else {
+      // Feedback: route below both nodes
+      const bottomY = Math.max(from.y + from.h, to.y + to.h) + 30 + Math.random() * 20;
+      points = `${x1},${y1} ${x1 + 15},${y1} ${x1 + 15},${bottomY} ${x2 - 15},${bottomY} ${x2 - 15},${y2} ${x2},${y2}`;
+    }
+
+    const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    poly.setAttribute("points", points);
+    poly.setAttribute("stroke", isFeedback ? (fromDef?.color || "#444") + "55" : "#3a3a3a");
+    poly.setAttribute("stroke-dasharray", isFeedback ? "5 4" : "none");
+    svg.appendChild(poly);
+
+    // Arrow at target
+    const arrowSize = 4;
+    const arrow = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    arrow.setAttribute("points", `${x2},${y2} ${x2 - arrowSize * 2},${y2 - arrowSize} ${x2 - arrowSize * 2},${y2 + arrowSize}`);
+    arrow.setAttribute("fill", isFeedback ? (fromDef?.color || "#444") + "55" : "#3a3a3a");
+    svg.appendChild(arrow);
+  }
+}
+
+// ════════════════════════════════════════════════
+// CANVAS EVENTS (drag, drop, deselect)
+// ════════════════════════════════════════════════
+function setupCanvasEvents() {
+  const wrap = document.getElementById("canvas-wrap");
+
+  // Drop from palette
+  wrap.addEventListener("dragover", e => e.preventDefault());
+  wrap.addEventListener("drop", e => {
+    e.preventDefault();
+    const typeKey = e.dataTransfer.getData("type");
+    if (!typeKey) return;
+    const rect = wrap.getBoundingClientRect();
+    addNode(typeKey, e.clientX - rect.left - 70, e.clientY - rect.top - 20);
+  });
+
+  // Click canvas to deselect
+  wrap.addEventListener("mousedown", e => {
+    if (e.target === wrap || e.target.id === "canvas" || e.target.tagName === "svg") {
+      selectedId = null;
+      renderConfigPanel();
+      renderNodes();
+    }
+  });
+
+  // Global mouse move/up for dragging
+  document.addEventListener("mousemove", e => {
+    if (dragState) {
+      const node = nodes[dragState.id];
+      if (!node) return;
+      node.x = Math.max(0, e.clientX - dragState.offsetX);
+      node.y = Math.max(0, e.clientY - dragState.offsetY);
+      const el = document.getElementById(`node-${node.id}`);
+      if (el) { el.style.left = node.x + "px"; el.style.top = node.y + "px"; }
+      renderConnections();
+    }
+  });
+
+  document.addEventListener("mouseup", () => {
+    if (dragState) { autoSave(); dragState = null; }
+    connectState = null;
+  });
+}
+
+// ════════════════════════════════════════════════
+// DRILL-DOWN (hierarchical)
+// ════════════════════════════════════════════════
+function drillInto(nodeId) {
+  const node = nodes[nodeId];
+  if (!node || !node.children) return;
+
+  // Save current state to breadcrumb
+  breadcrumb.push({
+    label: document.getElementById("bp-name").value || "System",
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    connections: JSON.parse(JSON.stringify(connections)),
+    selectedId,
+  });
+
+  // Load children as new state
+  nodes = {};
+  connections = [];
+  selectedId = null;
+  nextId = 1;
+
+  for (const child of node.children.nodes || []) {
+    addNode(child.type, child.x, child.y, {
+      id: child.id, label: child.label, config: child.config,
+      children: child.children, description: child.description,
+      instructions: child.instructions, reads_from: child.reads_from,
+      writes_to: child.writes_to,
+    });
+  }
+  for (const conn of node.children.connections || []) {
+    connections.push(conn);
+  }
+
+  document.getElementById("bp-name").value = node.label;
+  render();
+  renderConfigPanel();
+}
+
+function drillOut(toIndex) {
+  if (breadcrumb.length === 0) return;
+  const target = toIndex !== undefined ? toIndex : breadcrumb.length - 1;
+  const state = breadcrumb[target];
+
+  nodes = state.nodes;
+  connections = state.connections;
+  selectedId = state.selectedId;
+  document.getElementById("bp-name").value = state.label;
+
+  // Trim breadcrumb
+  breadcrumb = breadcrumb.slice(0, target);
+
+  // Reset nextId
+  nextId = 1;
+  for (const id of Object.keys(nodes)) {
+    const num = parseInt(id.replace("n", ""));
+    if (!isNaN(num) && num >= nextId) nextId = num + 1;
+  }
+
+  render();
+  renderConfigPanel();
+}
+
+function renderBreadcrumb() {
+  const el = document.getElementById("breadcrumb");
+  if (breadcrumb.length === 0) { el.innerHTML = ""; return; }
+
+  let html = "";
+  for (let i = 0; i < breadcrumb.length; i++) {
+    html += `<span onclick="drillOut(${i})">${breadcrumb[i].label}</span><span class="crumb-sep">›</span>`;
+  }
+  html += `<span class="crumb-current">${document.getElementById("bp-name").value}</span>`;
+  el.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════
+// CONFIG PANEL
+// ════════════════════════════════════════════════
+function renderConfigPanel() {
+  const panel = document.getElementById("config-panel");
+  if (!selectedId || !nodes[selectedId]) {
+    panel.innerHTML = `<h3>Properties</h3><div class="empty-state">Select a component</div>`;
+    return;
+  }
+  const node = nodes[selectedId];
+  const def = getTypeDef(node.type);
+  if (!def) return;
+
+  let html = `<h3>${node.label}</h3>`;
+  html += `<div class="node-type-badge" style="background:${def.color}22;color:${def.color}">${node.type}</div>`;
+
+  // Label edit
+  html += `<label>Label</label><input type="text" value="${node.label}" onchange="nodes['${node.id}'].label=this.value;render();autoSave()">`;
+
+  // Description
+  html += `<label>Description</label><textarea onchange="nodes['${node.id}'].description=this.value;render();autoSave()">${node.description || ""}</textarea>`;
+
+  // Instructions (prompt)
+  html += `<label>Instructions / Prompt</label><textarea style="min-height:80px;font-family:'SF Mono',Menlo,monospace;font-size:10px" onchange="nodes['${node.id}'].instructions=this.value;render();autoSave()">${node.instructions || ""}</textarea>`;
+
+  // Reads from / Writes to
+  html += `<label>Reads from</label><input type="text" value="${node.reads_from || ""}" onchange="nodes['${node.id}'].reads_from=this.value;render();autoSave()">`;
+  html += `<label>Writes to</label><input type="text" value="${node.writes_to || ""}" onchange="nodes['${node.id}'].writes_to=this.value;render();autoSave()">`;
+
+  // Type-specific config
+  for (const [key, schema] of Object.entries(def.config || {})) {
+    const val = node.config[key] ?? schema.default;
+    html += `<label>${key.replace(/_/g, " ")}</label>`;
+    if (schema.type === "select") {
+      html += `<select onchange="nodes['${node.id}'].config['${key}']=this.value;autoSave()">`;
+      for (const opt of schema.options) html += `<option value="${opt}" ${val===opt?"selected":""}>${opt}</option>`;
+      html += `</select>`;
+    } else if (schema.type === "textarea") {
+      html += `<textarea onchange="nodes['${node.id}'].config['${key}']=this.value;autoSave()">${val}</textarea>`;
+    } else if (schema.type === "checkbox") {
+      html += `<div class="checkbox-wrap"><input type="checkbox" ${val?"checked":""} onchange="nodes['${node.id}'].config['${key}']=this.checked;autoSave()"> Enabled</div>`;
+    } else if (schema.type === "number") {
+      html += `<input type="number" value="${val}" onchange="nodes['${node.id}'].config['${key}']=Number(this.value);autoSave()">`;
+    } else {
+      html += `<input type="text" value="${val}" onchange="nodes['${node.id}'].config['${key}']=this.value;autoSave()">`;
+    }
+  }
+
+  // Drill-in button for expandable nodes
+  if (node.children) {
+    html += `<button class="drill-btn" onclick="drillInto('${node.id}')">Open sub-diagram &rarr;</button>`;
+  }
+
+  html += `<button class="delete-node" onclick="removeNode('${node.id}')">Delete Component</button>`;
+  panel.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════
+// EXPORT / IMPORT
+// ════════════════════════════════════════════════
+function exportBlueprint() {
+  const bp = {
+    blueprint: {
+      name: document.getElementById("bp-name").value,
+      version: parseInt(document.getElementById("bp-version").value) || 1,
+      created: new Date().toISOString().split("T")[0],
+    },
+    components: Object.values(nodes).map(n => ({
+      id: n.id, type: n.type, label: n.label, config: n.config,
+      position: { x: n.x, y: n.y },
+      description: n.description || undefined,
+      instructions: n.instructions || undefined,
+      reads_from: n.reads_from || undefined,
+      writes_to: n.writes_to || undefined,
+      children: n.children || undefined,
+    })),
+    connections: connections.map(c => ({ from: c.from, to: c.to })),
+  };
+  const blob = new Blob([JSON.stringify(bp, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `${bp.blueprint.name}-v${bp.blueprint.version}.json`; a.click();
+  URL.revokeObjectURL(url);
+  toast(`Exported ${bp.blueprint.name} v${bp.blueprint.version}`);
+}
+
+function importBlueprint(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      loadBlueprintData(data);
+      toast(`Imported ${data.blueprint?.name || "blueprint"}`);
+    } catch (err) { toast("Import failed: " + err.message); }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function loadBlueprintData(data) {
+  nodes = {};
+  connections = [];
+  selectedId = null;
+  breadcrumb = [];
+  nextId = 1;
+
+  if (data.blueprint) {
+    document.getElementById("bp-name").value = data.blueprint.name || "";
+    document.getElementById("bp-version").value = data.blueprint.version || "1";
+  }
+
+  for (const comp of data.components || []) {
+    addNode(comp.type, comp.position?.x || 0, comp.position?.y || 0, {
+      id: comp.id, label: comp.label, config: comp.config,
+      children: comp.children, description: comp.description,
+      instructions: comp.instructions, reads_from: comp.reads_from,
+      writes_to: comp.writes_to,
+    });
+  }
+  for (const conn of data.connections || []) {
+    connections.push({ from: conn.from, to: conn.to });
+  }
+  render();
+}
+
+// ════════════════════════════════════════════════
+// RESULTS / METRICS
+// ════════════════════════════════════════════════
+function loadResults(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const raw = JSON.parse(e.target.result);
+      const items = Array.isArray(raw) ? raw : [raw];
+      for (const data of items) {
+        const version = data.version?.toString() || "1";
+        loadedResults[version] = data;
+      }
+      overlayMetrics();
+      toast(`Loaded results for ${items.length} version(s)`);
+    } catch (err) { toast("Load failed: " + err.message); }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+}
+
+function overlayMetrics() {
+  const currentVer = document.getElementById("bp-version").value;
+  const results = loadedResults[currentVer];
+  if (!results?.component_metrics) return;
+
+  for (const [compId, m] of Object.entries(results.component_metrics)) {
+    // Find matching node
+    for (const node of Object.values(nodes)) {
+      if (node.id === compId || node.type.replace("/","-") === compId.split("-").slice(0,-1).join("-") || node.label.toLowerCase() === compId.toLowerCase()) {
+        const el = document.getElementById(`metrics-${node.id}`);
+        if (!el) continue;
+        let html = "";
+        if (m.latency_ms > 0) {
+          const display = m.latency_ms > 1000 ? `${(m.latency_ms/1000).toFixed(1)}s` : `${Math.round(m.latency_ms)}ms`;
+          html += `<span class="metric-badge"><span>${display}</span></span>`;
+        }
+        const tok = (m.tokens_in||0) + (m.tokens_out||0);
+        if (tok > 0) html += `<span class="metric-badge"><span>${tok.toLocaleString()}</span> tok</span>`;
+        el.innerHTML = html;
+      }
+    }
+  }
+}
+
+// ════════════════════════════════════════════════
+// VERSION MANAGEMENT
+// ════════════════════════════════════════════════
+function saveVersion() {
+  const v = document.getElementById("bp-version").value;
+  savedVersions[v] = {
+    nodes: JSON.parse(JSON.stringify(nodes)),
+    connections: JSON.parse(JSON.stringify(connections)),
+    name: document.getElementById("bp-name").value,
+  };
+  renderVersionTabs();
+  autoSave();
+  toast(`Saved v${v}`);
+}
+
+function loadVersion(v) {
+  const saved = savedVersions[v];
+  if (!saved) return;
+  nodes = JSON.parse(JSON.stringify(saved.nodes));
+  connections = JSON.parse(JSON.stringify(saved.connections));
+  document.getElementById("bp-version").value = v;
+  document.getElementById("bp-name").value = saved.name;
+  selectedId = null; breadcrumb = [];
+  render(); renderConfigPanel(); renderVersionTabs();
+}
+
+function renderVersionTabs() {
+  const el = document.getElementById("version-tabs");
+  const cur = document.getElementById("bp-version").value;
+  el.innerHTML = Object.keys(savedVersions).sort().map(v =>
+    `<button class="${v===cur?"active":""}" onclick="loadVersion('${v}')">v${v}</button>`
+  ).join("");
+}
+
+// ════════════════════════════════════════════════
+// PERSISTENCE
+// ════════════════════════════════════════════════
+function autoSave() {
+  try {
+    localStorage.setItem("agent-architect-v2", JSON.stringify({
+      nodes, connections, savedVersions, nextId,
+      name: document.getElementById("bp-name").value,
+      version: document.getElementById("bp-version").value,
+    }));
+  } catch(e) {}
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem("agent-architect-v2");
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    nodes = state.nodes || {};
+    connections = state.connections || [];
+    savedVersions = state.savedVersions || {};
+    nextId = state.nextId || 1;
+    if (state.name) document.getElementById("bp-name").value = state.name;
+    if (state.version) document.getElementById("bp-version").value = state.version;
+    render(); renderVersionTabs();
+  } catch(e) {}
+}
+
+function clearCanvas() {
+  nodes = {}; connections = []; selectedId = null; breadcrumb = [];
+  render(); renderConfigPanel(); autoSave();
+  toast("Cleared");
+}
+
+// ════════════════════════════════════════════════
+// UTILITIES
+// ════════════════════════════════════════════════
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2000);
+}
+</script>
+</body>
+</html>

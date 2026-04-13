@@ -1,0 +1,56 @@
+{
+  "blueprint": {
+    "name": "banking-agent",
+    "version": 2,
+    "created": "2026-04-13",
+    "description": "Added reinterpreter gate before brain + revision gate after"
+  },
+  "components": [
+    {
+      "id": "io-telegram-in",
+      "type": "io/telegram",
+      "label": "Telegram In",
+      "config": { "direction": "input" }
+    },
+    {
+      "id": "gate-reinterpreter",
+      "type": "gate/reinterpreter",
+      "label": "Reinterpreter",
+      "config": {
+        "model": "claude-haiku-4-5-20251001",
+        "prompt": "Rewrite the following user request as a structured task specification with clear deliverables, format requirements, and success criteria."
+      }
+    },
+    {
+      "id": "brain-claude",
+      "type": "brain/claude",
+      "label": "Claude",
+      "config": {
+        "model": "claude-sonnet-4-6",
+        "max_tokens": 4096,
+        "system_prompt": "You are a GTM analyst for a B2B fintech company. Be concise, data-driven, and actionable."
+      }
+    },
+    {
+      "id": "gate-revision",
+      "type": "gate/revision",
+      "label": "Revision",
+      "config": {
+        "model": "claude-haiku-4-5-20251001",
+        "prompt": "Review this GTM report for accuracy, completeness, and actionability. Fix any issues and return the improved version."
+      }
+    },
+    {
+      "id": "io-telegram-out",
+      "type": "io/telegram",
+      "label": "Telegram Out",
+      "config": { "direction": "output" }
+    }
+  ],
+  "connections": [
+    { "from": "io-telegram-in", "to": "gate-reinterpreter" },
+    { "from": "gate-reinterpreter", "to": "brain-claude" },
+    { "from": "brain-claude", "to": "gate-revision" },
+    { "from": "gate-revision", "to": "io-telegram-out" }
+  ]
+}

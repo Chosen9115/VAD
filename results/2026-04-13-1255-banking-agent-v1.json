@@ -1,0 +1,36 @@
+{
+  "blueprint": "banking-agent",
+  "version": 1,
+  "task": "Generate a concise GTM (go-to-market) status report for a B2B banking product targeting logistics companies in the US-Mexico corridor. The product helps businesses manage cross-border payments with lower fees than traditional banks. We're in week 2 of an outbound sprint. Assume we have 45 prospects in pipeline, 8 in demo stage, 2 in closing. Average deal size is $200/month. Report should include: funnel breakdown, conversion rates, projected revenue, and top 3 action items for next week.\n",
+  "timestamp": "2026-04-13T12:55:34.245521",
+  "metrics": {
+    "time_to_completion_ms": 28759.0,
+    "total_tokens": 1260,
+    "tokens_in": 2,
+    "tokens_out": 1258,
+    "task_completed": true,
+    "task_correctness_score": 7.0,
+    "task_correctness_reasoning": "```json\n{\"score\": 7, \"reasoning\": \"The report covers all required elements \u2014 funnel breakdown, conversion rates, projected MRR scenarios, and 3 specific action items with US-Mexico corridor context. T"
+  },
+  "component_metrics": {
+    "io-telegram-in": {
+      "type": "io/telegram",
+      "latency_ms": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    },
+    "brain-claude": {
+      "type": "brain/claude",
+      "latency_ms": 28758.7,
+      "tokens_in": 2,
+      "tokens_out": 1258
+    },
+    "io-telegram-out": {
+      "type": "io/telegram",
+      "latency_ms": 0.0,
+      "tokens_in": 0,
+      "tokens_out": 0
+    }
+  },
+  "output": "## GTM Status Report \u2014 B2B Banking | US-Mexico Logistics\n**Week 2 of Outbound Sprint \u00b7 April 13, 2026**\n\n---\n\n### Funnel Breakdown\n\n| Stage | Count | % of Pipeline |\n|---|---|---|\n| Prospecting / Outreach | 35 | 77.8% |\n| Demo Scheduled | 8 | 17.8% |\n| Closing | 2 | 4.4% |\n| **Total** | **45** | **100%** |\n\n---\n\n### Conversion Rates\n\n| Conversion | Rate | Benchmark (B2B Fintech) | Status |\n|---|---|---|---|\n| Pipeline \u2192 Demo | **17.8%** | 10\u201320% | \u2705 On target |\n| Demo \u2192 Closing | **25.0%** | 20\u201330% | \u2705 On target |\n| Pipeline \u2192 Close (blended) | **4.4%** | 3\u20136% | \u2705 Healthy |\n\n---\n\n### Projected Revenue\n\n**Scenarios \u2014 MRR impact by end of sprint**\n\n| Scenario | Assumption | New MRR | ARR |\n|---|---|---|---|\n| **Conservative** | 1 of 2 closing deals signs | $200 | $2,400 |\n| **Base** | Both closing + 1 demo converts | $600 | $7,200 |\n| **Upside** | Both closing + 2 demos convert | $800 | $9,600 |\n\n**Weighted pipeline value** *(probability-adjusted)*\n- Closing \u00d7 70%: $280/mo\n- Demo \u00d7 25%: $400/mo\n- Prospecting \u00d7 4%: $280/mo\n- **Expected MRR from current pipeline: ~$960/mo**\n\n> \u26a0\ufe0f **ARPU gap flagged.** At $200/mo ($2,400 ARR), you need 10+ closes/month to hit $20 ARPU target at scale. Pricing conversation is a priority \u2014 see action items.\n\n---\n\n### Top 3 Action Items \u2014 Week 3\n\n**1. Close the 2 deals in final stage**\nBoth closing-stage prospects need a decision this week. Send a concise 1-page summary of fees saved vs. traditional banks (quantify with their volume). Assign a hard decision deadline: April 18. No close = flag and move on.\n\n**2. Accelerate demos \u2192 closing for 2 highest-intent prospects**\nFrom the 8 demo stage, identify the 2 with fastest response time and logistics-specific pain (freight payables, carrier payments). Run a live payment demo with real corridor fees. Goal: move 2 into closing before end of week.\n\n**3. Audit ICP fit on the 35 in prospecting**\nWith 35 still in early outreach, score them by freight volume and payment frequency \u2014 not just company size. Drop the bottom 30% now. Add 10\u201315 new high-signal prospects (e.g., from freight forwarder directories, Trucking associations MX/US). Quality over volume at week 3.\n\n---\n\n### One Signal to Watch\n\nIf demo-to-closing conversion drops below 20% after week 3, the problem is **product-market messaging**, not outreach volume. That's the trigger to revisit the pitch \u2014 likely needs a concrete \"you save $X per $100K moved\" anchor."
+}

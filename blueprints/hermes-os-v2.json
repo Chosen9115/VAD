@@ -1,0 +1,273 @@
+{
+  "blueprint": {
+    "name": "hermes-os",
+    "version": 2,
+    "created": "2026-04-13",
+    "description": "Hermes OS with prompts, instructions, and I/O details visible on every node"
+  },
+  "components": [
+    {
+      "id": "telegram-in",
+      "type": "io/telegram",
+      "label": "Telegram",
+      "position": { "x": 30, "y": 30 },
+      "config": { "direction": "input" },
+      "description": "Carlos's messages",
+      "instructions": "python-telegram-bot async handler\non_message() saves cursor_carlos_ts\nonly allow_from: [8366660068]"
+    },
+    {
+      "id": "slack-in",
+      "type": "io/slack",
+      "label": "Slack",
+      "position": { "x": 30, "y": 170 },
+      "config": { "direction": "input", "channel": "#smith-dench, #agent-smith" },
+      "description": "#smith-dench, #agent-smith",
+      "instructions": "agentsmith bot (U0ASBR40ZHC)\nread_channel(channel_id, since, limit)\nChannels: C0AP82CTNS2, C0APGH3ED7T"
+    },
+    {
+      "id": "homeostasis",
+      "type": "controller/homeostasis",
+      "label": "Homeostasis",
+      "position": { "x": 30, "y": 310 },
+      "config": { "states": "hibernation,steward,base,interactive,deep", "daily_budget": 5 },
+      "description": "5 control loops, $2-10/day",
+      "instructions": "1. Relationship: absent 0-3d→BASE, 3-14d→STEWARD, 14+d→HIBERNATION, active<10min→INTERACTIVE\n2. Cost: daily_spend > budget → drop to STEWARD\n3. Memory: size > MAX_MB → flag prune\n4. Activity: inputs/hr > 10 → INTERACTIVE\n5. Relevance: consolidation-phase only",
+      "reads_from": "state/cursor_carlos_ts, state/metrics.json",
+      "writes_to": "state/metabolic_state"
+    },
+    {
+      "id": "perception",
+      "type": "filter/perception",
+      "label": "Perception",
+      "position": { "x": 280, "y": 30 },
+      "config": { "sources": "telegram,slack,inbox", "poll_interval_s": 30 },
+      "description": "Collect from all channels",
+      "instructions": "Output format per input:\n{source, content, ts, metadata}\n\nPolls: telegram messages, slack channels, file inbox, calendar events (if enabled)",
+      "reads_from": "telegram queue, slack API, memory/working/inbox.md"
+    },
+    {
+      "id": "attention",
+      "type": "filter/attention",
+      "label": "Attention",
+      "position": { "x": 280, "y": 170 },
+      "config": { "threshold": 0.3, "novelty_weight": 0.4, "urgency_weight": 0.3, "relevance_weight": 0.3 },
+      "description": "No LLM call — the cost gate",
+      "instructions": "score = 0.4×novelty + 0.3×urgency + 0.3×relevance\n\nNovelty: 1 - max_overlap(content vs last 20 inputs)\nUrgency: keyword match (urgent=0.9, critical=0.9, deadline=0.7, today=0.6)\nRelevance: count(priority terms from today.md) / 3\n\nThreshold: 0.3 (dynamic by load)",
+      "reads_from": "memory/working/today.md (priority terms)"
+    },
+    {
+      "id": "brain",
+      "type": "brain/claude",
+      "label": "Claude Brain",
+      "position": { "x": 530, "y": 30 },
+      "config": { "model": "claude-sonnet-4-6", "max_tokens": 4096 },
+      "description": "~10.5K tok demand-paged context",
+      "instructions": "System prompt sections:\n1. Identity (2.5K) — memory/identity/self.md\n2. Carlos profile (1K) — identity/carlos.md\n3. Relationship (0.5K) — identity/relationship.md\n4. Working memory (1.5K) — working/today.md\n5. Skill index (0.5K) — skills/index.json\n6. Loaded skills (1.5K) — top-3 matched bodies\n7. Recent episodes (2K) — last N from episodes/\n8. Knowledge (1K) — top-k by activation\n\nMust output JSON:\n{thoughts, actions[], working_memory_update, episode, skill_used, skill_success}",
+      "reads_from": "memory/identity/*, memory/working/*, memory/episodes/*, memory/knowledge/*",
+      "writes_to": "(via actions)"
+    },
+    {
+      "id": "memory",
+      "type": "memory/file-based",
+      "label": "ACT-R Memory",
+      "position": { "x": 530, "y": 170 },
+      "config": { "path": "/hermes/memory/", "tier_system": true },
+      "description": "3-tier: hot/warm/cold, 43+ entries",
+      "instructions": "Activation: A = ln(sum(t_j^-0.5)) + S_context\n\nContext boost: +0.3/matching tag, +0.05/keyword\n\nTiers:\n  HOT (A>=0.7): loaded every cycle\n  WARM (0.3-0.7): demand-paged\n  COLD (<0.3): deep search only\n\nProtected (always hot): self.md, carlos.md, today.md, inbox.md",
+      "reads_from": "memory/**/*.md, meta/activation_index.json"
+    },
+    {
+      "id": "skills",
+      "type": "skills/library",
+      "label": "Skill Library",
+      "position": { "x": 530, "y": 310 },
+      "config": { "path": "/hermes/memory/skills/", "demand_paged": true },
+      "description": "Top-3 matched, demand-paged",
+      "instructions": "Match score:\n  +0.4 if trigger keyword found in input\n  +0.3 × (matching_tags / total_tags)\n  +0.05 per description word in input\n\nTop-3 with score >= 0.2 loaded into brain context\nIndex always hot (~500 tok), bodies paged on match\n\nTracked: use_count, success_rate (EMA α=0.1)",
+      "reads_from": "memory/skills/index.json, memory/skills/*.json"
+    },
+    {
+      "id": "trust",
+      "type": "filter/trust",
+      "label": "Trust Gate",
+      "position": { "x": 780, "y": 30 },
+      "config": { "level": "L4 Evolving" },
+      "description": "5-level earned autonomy",
+      "instructions": "Action gates:\n  L0 Observer: none only\n  L1 Responder: message, update_memory\n  L2 Proactive: + telegram_msg, slack_msg, write_skill\n  L3 Autonomous: + spawn_agent, shell\n  L4 Evolving: + upgrade_model\n\nAuto-promote criteria:\n  L0→L1: 48h uptime, 100 cycles\n  L1→L2: 7d, 90% approval, needs Carlos\n  L2→L3: 30d, 95% approval\n  L3→L4: 60d, manual unlock only",
+      "reads_from": "state/trust.json"
+    },
+    {
+      "id": "executor",
+      "type": "controller/executor",
+      "label": "Action Executor",
+      "position": { "x": 780, "y": 170 },
+      "config": { "two_phase": true, "failure_annotation": true },
+      "description": "Phase 1: work → Phase 2: narration",
+      "instructions": "Phase 1 (WORK — side effects first):\n  shell, spawn_agent, write_skill, schedule\n\nPhase 2 (NARRATION — messages after):\n  telegram_message, slack_message, update_memory\n  Annotated with Phase 1 failures:\n  '⚠️ harness note: N action(s) did not execute'\n\nPrevents brain from silently claiming success after blocked actions",
+      "writes_to": "telegram, slack, memory/, spawned processes"
+    },
+    {
+      "id": "telegram-out",
+      "type": "io/telegram",
+      "label": "Telegram Out",
+      "position": { "x": 1030, "y": 30 },
+      "config": { "direction": "output" },
+      "description": "Reply to Carlos"
+    },
+    {
+      "id": "slack-out",
+      "type": "io/slack",
+      "label": "Slack Out",
+      "position": { "x": 1030, "y": 170 },
+      "config": { "direction": "output", "channel": "#smith-dench" },
+      "description": "Post to channels",
+      "writes_to": "#smith-dench (C0AP82CTNS2)"
+    },
+    {
+      "id": "spawner",
+      "type": "controller/spawner",
+      "label": "Agent Spawner",
+      "position": { "x": 1030, "y": 310 },
+      "config": { "max_concurrent": 3, "timeout_minutes": 10 },
+      "description": "claude --print subprocess",
+      "instructions": "cmd: ['claude', '--print', '--model', model, '-p', task]\nRuns in background thread\nReport → memory/working/agent_report_{name}.md\nCompletion → memory/working/inbox.md\nUpdates spawned_agents.md",
+      "writes_to": "memory/working/agent_report_*.md, memory/working/inbox.md"
+    },
+    {
+      "id": "reflection",
+      "type": "controller/reflection",
+      "label": "Reflection",
+      "position": { "x": 780, "y": 440 },
+      "config": { "episode_path": "/hermes/memory/episodes/", "track_cost": true },
+      "description": "Every cycle — expand to see steps",
+      "writes_to": "episodes/{date}.jsonl, working/today.md, state/metrics.json",
+      "children": {
+        "nodes": [
+          {
+            "id": "r1", "type": "controller/executor", "label": "Write Episode", "x": 30, "y": 30,
+            "description": "Append to episodes/{date}.jsonl",
+            "instructions": "Format:\n{ts, type:'cycle', content, thoughts,\n actions_taken, actions_failed,\n actions_blocked, inputs_attended,\n skills_used: []}",
+            "writes_to": "memory/episodes/{YYYY-MM-DD}.jsonl"
+          },
+          {
+            "id": "r2", "type": "memory/file-based", "label": "Update Working Memory", "x": 280, "y": 30,
+            "description": "Write today.md from brain output",
+            "instructions": "Overwrites working/today.md with brain's working_memory_update field (if not null)",
+            "reads_from": "brain output → working_memory_update",
+            "writes_to": "memory/working/today.md"
+          },
+          {
+            "id": "r3", "type": "skills/library", "label": "Record Skill Usage", "x": 530, "y": 30,
+            "description": "Track use_count + success_rate",
+            "instructions": "If skill_used is not null:\n  skill.use_count += 1\n  skill.success_rate = EMA(α=0.1, old_rate, skill_success)\n  skill.last_used = now",
+            "writes_to": "memory/skills/{name}.json"
+          },
+          {
+            "id": "r4", "type": "data/database", "label": "Track Metrics", "x": 30, "y": 180,
+            "description": "Calculate cost, update metrics.json",
+            "instructions": "Cost per model ($/M tokens):\n  sonnet: in=3.0, out=15.0\n  opus: in=15.0, out=75.0\n  haiku: in=0.25, out=1.25\n\nUpdates: total_cycles, total_cost, today_cost, token counts",
+            "writes_to": "state/metrics.json"
+          },
+          {
+            "id": "r5", "type": "controller/homeostasis", "label": "Feed Homeostasis", "x": 280, "y": 180,
+            "description": "Cost data feeds budget gate",
+            "instructions": "If today_cost >= daily_budget:\n  → trigger cost homeostasis\n  → drop metabolic state to STEWARD"
+          },
+          {
+            "id": "r6", "type": "memory/file-based", "label": "Absence Briefing", "x": 530, "y": 180,
+            "description": "Only in steward/hibernation",
+            "instructions": "If metabolic_state in (STEWARD, HIBERNATION):\n  Append summary to absence_briefing.md\n  Carlos reads this when he returns",
+            "writes_to": "memory/working/absence_briefing.md"
+          }
+        ],
+        "connections": [
+          { "from": "r1", "to": "r2" },
+          { "from": "r2", "to": "r3" },
+          { "from": "r1", "to": "r4" },
+          { "from": "r4", "to": "r5" },
+          { "from": "r5", "to": "r6" }
+        ]
+      }
+    },
+    {
+      "id": "consolidation",
+      "type": "controller/consolidation",
+      "label": "Consolidation",
+      "position": { "x": 280, "y": 440 },
+      "config": { "schedule": "3:00 AM", "model": "claude-opus-4-6" },
+      "description": "Nightly with Opus — expand to see steps",
+      "writes_to": "knowledge/*.md, identity/relationship.md, working/today.md",
+      "children": {
+        "nodes": [
+          {
+            "id": "c1", "type": "memory/file-based", "label": "Load Day Episodes", "x": 30, "y": 30,
+            "description": "Read all of today's events",
+            "instructions": "Read all entries from:\n  memory/episodes/{today}.jsonl\nParse each line as JSON\nCollect into episodes array",
+            "reads_from": "memory/episodes/{YYYY-MM-DD}.jsonl"
+          },
+          {
+            "id": "c2", "type": "brain/claude", "label": "Synthesize with Opus", "x": 280, "y": 30,
+            "config": { "model": "claude-opus-4-6" },
+            "description": "Extract patterns, insights, learnings",
+            "instructions": "Prompt: 'Analyze today's episodes deeply. Respond with JSON:'\n\n{patterns_discovered: [],\n relationship_moments: [],\n knowledge_updates: [{key, content, action: add|update|deprecate}],\n skill_candidates: [{name, description, why}],\n tomorrow_priorities: '',\n confidence_adjustments: [{topic, direction, reason}],\n memories_safe_to_forget: [],\n synthesis: '1-2 paragraph reflection'}",
+            "reads_from": "episodes array from previous step"
+          },
+          {
+            "id": "c3", "type": "memory/file-based", "label": "Write Insights", "x": 530, "y": 30,
+            "description": "Save patterns + relationship updates",
+            "instructions": "Write to:\n  knowledge/patterns.md (new patterns)\n  identity/relationship.md (moments)\n  knowledge/decisions.md (knowledge_updates)\n  working/today.md (tomorrow_priorities)\n  episodes/digests/week-*.md (synthesis)",
+            "writes_to": "knowledge/patterns.md, identity/relationship.md, knowledge/decisions.md, working/today.md"
+          },
+          {
+            "id": "c4", "type": "memory/file-based", "label": "Prune Cold Memories", "x": 30, "y": 180,
+            "description": "Remove low-activation entries",
+            "instructions": "For each memory entry:\n  If tier == COLD and days_since_access > 365:\n    log_deletion(entry)\n    delete entry\n  If tier == COLD and days_since_access > 90:\n    archive (keep but never auto-load)",
+            "reads_from": "meta/activation_index.json",
+            "writes_to": "meta/deletion_log.jsonl"
+          },
+          {
+            "id": "c5", "type": "skills/library", "label": "Deprecate Unused Skills", "x": 280, "y": 180,
+            "description": "Move stale skills to deprecated/",
+            "instructions": "For each skill:\n  If use_count == 0 and age > 30 days:\n    Move to memory/skills/deprecated/\n    Remove from index.json",
+            "reads_from": "memory/skills/index.json",
+            "writes_to": "memory/skills/deprecated/"
+          },
+          {
+            "id": "c6", "type": "filter/trust", "label": "Check Auto-Promotion", "x": 530, "y": 180,
+            "description": "Evaluate trust criteria for level-up",
+            "instructions": "Check promotion criteria:\n  L0→L1: uptime>=48h, cycles>=100\n  L1→L2: days>=7, approval>=90%, actions>=20\n  L2→L3: days>=30, approval>=95%, actions>=100\n  L3→L4: days>=60, MANUAL ONLY\n\nIf criteria met and auto_promote=true:\n  Promote and log reason",
+            "reads_from": "state/trust.json",
+            "writes_to": "state/trust.json"
+          }
+        ],
+        "connections": [
+          { "from": "c1", "to": "c2" },
+          { "from": "c2", "to": "c3" },
+          { "from": "c1", "to": "c4" },
+          { "from": "c4", "to": "c5" },
+          { "from": "c5", "to": "c6" }
+        ]
+      }
+    }
+  ],
+  "connections": [
+    { "from": "telegram-in", "to": "perception" },
+    { "from": "slack-in", "to": "perception" },
+    { "from": "homeostasis", "to": "perception" },
+    { "from": "perception", "to": "attention" },
+    { "from": "attention", "to": "brain" },
+    { "from": "memory", "to": "brain" },
+    { "from": "skills", "to": "brain" },
+    { "from": "brain", "to": "trust" },
+    { "from": "trust", "to": "executor" },
+    { "from": "executor", "to": "telegram-out" },
+    { "from": "executor", "to": "slack-out" },
+    { "from": "executor", "to": "spawner" },
+    { "from": "executor", "to": "reflection" },
+    { "from": "brain", "to": "reflection" },
+    { "from": "reflection", "to": "memory" },
+    { "from": "reflection", "to": "homeostasis" },
+    { "from": "consolidation", "to": "memory" },
+    { "from": "consolidation", "to": "skills" }
+  ]
+}
